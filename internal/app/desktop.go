@@ -536,8 +536,6 @@ func (a *app) onResume() {
 	}
 }
 
-func (d *desktop) updates() bool { return d != nil && mygo.Updater.Enabled() }
-
 func (d *desktop) window() *mygo.Window {
 	if d == nil {
 		return nil

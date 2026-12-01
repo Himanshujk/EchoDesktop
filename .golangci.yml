@@ -1,0 +1,9 @@
+version: "2"
+
+# Default linters (errcheck, govet, ineffassign, staticcheck, unused), with the
+# usual exemption for errors nobody can act on: Close, Flush, Fprint*, os.Remove*,
+# os.Setenv. Everything else must pass; CI runs this and so does `bazel run //:lint`.
+linters:
+  exclusions:
+    presets:
+      - std-error-handling

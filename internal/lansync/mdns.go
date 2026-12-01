@@ -56,7 +56,6 @@ type partialPeer struct {
 	instance string
 	target   string
 	port     int
-	host     string
 	txt      map[string]string
 	seenAt   time.Time
 }

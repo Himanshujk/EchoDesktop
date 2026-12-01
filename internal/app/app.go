@@ -45,23 +45,22 @@ type app struct {
 	mcpLastAt                            time.Time
 	mcpLastFailed                        bool
 
-	lan                  *lansync.Manager
-	lanPeers             []lansync.Peer
-	lanRemoteStates      map[string]lansync.PeerState
-	lanActivePeerID      string
-	lanSuppressUntil     time.Time
-	lanError             string
-	lanStatus            string
-	pairDialog           *pairDialogState
-	hostPair             *hostPairState
-	settingsTab          int
-	settingsRailExpanded bool
-	settingsScrolls      [8]ui.ScrollState
-	syncedPlaylists      []lansync.PlaylistSyncDTO
-	lanSyncLogs          []string
-	lanLastSyncAt        time.Time
-	lanSyncBusy          bool
-	lanAuth              atomic.Pointer[lanCreds]
+	lan              *lansync.Manager
+	lanPeers         []lansync.Peer
+	lanRemoteStates  map[string]lansync.PeerState
+	lanActivePeerID  string
+	lanSuppressUntil time.Time
+	lanError         string
+	lanStatus        string
+	pairDialog       *pairDialogState
+	hostPair         *hostPairState
+	settingsTab      int
+	settingsScrolls  [8]ui.ScrollState
+	syncedPlaylists  []lansync.PlaylistSyncDTO
+	lanSyncLogs      []string
+	lanLastSyncAt    time.Time
+	lanSyncBusy      bool
+	lanAuth          atomic.Pointer[lanCreds]
 
 	desktop      *desktop
 	router       *ui.Router
@@ -113,7 +112,6 @@ type app struct {
 	listWidthLastFrame             float32
 	detailCompact                  bool
 	settingsNavHidden              bool
-	lastSettingsY                  float32
 	lastNavRoute                   routeID
 	fullScreen                     fullScreenState
 	pull                           pullState

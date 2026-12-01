@@ -248,9 +248,8 @@ func (a *app) fullScreenLyrics(c *ui.Context) {
 			fs.center = false
 			scroll.Y = 0
 		}
-		viewport := ui.Rect{}
 		view := ui.Scroll(c.Key("fs-lyrics")).TrackScroll(scroll).Grow(1).FillWidth()
-		viewport = view.LayoutBounds()
+		viewport := view.LayoutBounds()
 		pad := max(viewport.H/2-48, 80)
 		view.Padding(pad, 64, pad).Children(func() {
 			ui.Column(c).FillWidth().MaxWidth(920).AlignSelf(ui.Center).Gap(12).Children(func() {

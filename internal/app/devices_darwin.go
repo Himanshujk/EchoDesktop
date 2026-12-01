@@ -35,7 +35,6 @@ const (
 
 var (
 	coreAudioOnce sync.Once
-	coreAudioLib  uintptr
 	fnGetPropSize func(uint32, *audioObjectPropertyAddress, uint32, unsafe.Pointer, *uint32) int32
 	fnGetPropData func(uint32, *audioObjectPropertyAddress, uint32, unsafe.Pointer, *uint32, unsafe.Pointer) int32
 	fnSetPropData func(uint32, *audioObjectPropertyAddress, uint32, unsafe.Pointer, uint32, unsafe.Pointer) int32
@@ -49,7 +48,6 @@ func initCoreAudio() error {
 			initErr = fmt.Errorf("coreaudio dlopen: %w", err)
 			return
 		}
-		coreAudioLib = lib
 		purego.RegisterLibFunc(&fnGetPropSize, lib, "AudioObjectGetPropertyDataSize")
 		purego.RegisterLibFunc(&fnGetPropData, lib, "AudioObjectGetPropertyData")
 		purego.RegisterLibFunc(&fnSetPropData, lib, "AudioObjectSetPropertyData")
