@@ -133,11 +133,11 @@ func (a *app) handleDesktopPairVerify(req lansync.PairVerifyRequest) lansync.Pai
 	a.settings.PairedPeerName = boundName
 	a.settings.PairToken = token
 	a.saveSettings()
-	targetPeer := hp.peer
 	a.hostPair = nil
 	a.lanStatus = "Paired with " + boundName
 	a.appendSyncLog("Paired with " + boundName)
-	a.forceSyncWithPeer(targetPeer)
+	// No sync here: the peer only learns its token from this reply, so a sync now would be
+	// refused. The device that sent the code syncs first.
 	a.refresh()
 	return lansync.PairVerifyResponse{OK: true, PairToken: token}
 }
