@@ -70,6 +70,7 @@ func TestZoomShortcutsScaleTheWindow(t *testing.T) {
 func TestSettingsZoomButtonsChangeTheInterface(t *testing.T) {
 	a := newTestApp(t)
 	a.router.Push("/settings")
+	openSettingsTab(t, a, "Appearance")
 	tt, _ := sizedWindow(t, a, 1000, 4000)
 	tt.Frame()
 	if !tt.HasText(strconv.Itoa(settings.DefaultZoom) + "%") {

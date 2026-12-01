@@ -1347,6 +1347,7 @@ func TestSettingsPersistAcrossRestarts(t *testing.T) {
 	a := newTestApp(t)
 	a.saver.Path = path
 	a.router.Push("/settings")
+	openSettingsTab(t, a, "Appearance")
 	tt := ui.NewTester(a.view, 1000, 900)
 	if err := tt.Click("Dark"); err != nil {
 		t.Fatal(err)
@@ -1895,20 +1896,23 @@ func TestGoingBackRestoresWhereAPageWasScrolled(t *testing.T) {
 	a := newTestApp(t)
 	a.settings.Dynamic = false
 	a.router.Push("/settings")
+	openSettingsTab(t, a, "Appearance")
 	tt := ui.NewTester(a.view, 1000, 500)
 	tt.Frame()
 	tt.Scroll(500, 300, 0, 1500)
 	tt.Frame()
-	if a.page.scroll.Y == 0 {
+	// Settings keeps one scroll state per category rather than using the page's.
+	scroll := &a.settingsScrolls[a.settingsTab]
+	if scroll.Y == 0 {
 		t.Fatal("settings did not scroll")
 	}
-	scrolledY := a.page.scroll.Y
+	scrolledY := scroll.Y
 	a.navigate(routeStats)
 	tt.Frame()
 	a.router.Back()
 	tt.Frame()
-	if a.router.Path() != "/settings" || a.page.scroll.Y != scrolledY {
-		t.Fatalf("settings did not come back where it was left: scroll %.0f (want %.0f) at %q", a.page.scroll.Y, scrolledY, a.router.Path())
+	if a.router.Path() != "/settings" || scroll.Y != scrolledY {
+		t.Fatalf("settings did not come back where it was left: scroll %.0f (want %.0f) at %q", scroll.Y, scrolledY, a.router.Path())
 	}
 }
 

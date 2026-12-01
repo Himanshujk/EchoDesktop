@@ -14,6 +14,7 @@ import (
 func TestTheSoundCardSwitchAndPreset(t *testing.T) {
 	a := newTestApp(t)
 	a.router.Push("/settings")
+	openSettingsTab(t, a, "Playback & Sound")
 	tt := ui.NewTester(a.view, 1000, 4400)
 	tt.Frame()
 
@@ -59,6 +60,7 @@ func TestCrossfadeSwitchAndSliderReachThePlayerAndSurviveARestart(t *testing.T) 
 	a := newTestApp(t)
 	a.saver.Path = path
 	a.router.Push("/settings")
+	openSettingsTab(t, a, "Playback & Sound")
 	tt := ui.NewTester(a.view, 1000, 4400)
 	tt.Frame()
 	if got := a.player.Crossfade(); got != 0 {

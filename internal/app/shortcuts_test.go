@@ -56,6 +56,7 @@ func TestVolumeShortcuts(t *testing.T) {
 func TestRecordingANewShortcut(t *testing.T) {
 	a := newTestApp(t)
 	a.router.Push("/settings")
+	openSettingsTab(t, a, "Desktop & Shortcuts")
 	tt := ui.NewTester(a.view, 1000, 5400)
 	tt.Frame()
 	label := keymap.Binding{Cmd: true, Key: ui.KeyK}.Label(keymap.OS()) + " / " + keymap.Binding{Cmd: true, Key: ui.KeyF}.Label(keymap.OS())
@@ -105,6 +106,7 @@ func TestRecordingANewShortcut(t *testing.T) {
 func TestEscapeCancelsRecording(t *testing.T) {
 	a := newTestApp(t)
 	a.router.Push("/settings")
+	openSettingsTab(t, a, "Desktop & Shortcuts")
 	tt := ui.NewTester(a.view, 1000, 5400)
 	tt.Frame()
 	a.startRecording(keymap.Mute)
@@ -353,6 +355,7 @@ func TestSpacePlaysAndPausesAfterAClick(t *testing.T) {
 	}
 
 	a.router.Push("/settings")
+	openSettingsTab(t, a, "Playback & Sound")
 	tt.Frame()
 	if err := tt.Click("Equaliser on"); err != nil {
 		t.Fatal(err)

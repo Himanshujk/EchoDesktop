@@ -424,6 +424,7 @@ func TestColorsFileThemesTheWindow(t *testing.T) {
 func TestColourSourceSwitchesBetweenFixedArtworkAndMatugen(t *testing.T) {
 	a := newTestApp(t)
 	a.router.Push("/settings")
+	openSettingsTab(t, a, "Appearance")
 	tt := ui.NewTester(a.view, 1000, 900)
 	tt.Frame()
 	if tt.HasText("Violet") || !tt.HasText("Palette") {
