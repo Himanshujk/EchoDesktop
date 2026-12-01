@@ -253,10 +253,11 @@ var settingsCategories = []settingsCategory{
 	},
 	{
 		title:    "Desktop & Shortcuts",
-		subtitle: "System integrations, notch player, Discord Rich Presence, and keyboard shortcuts.",
+		subtitle: "System integrations, notch player, Discord Rich Presence, Last.fm scrobbling, and keyboard shortcuts.",
 		icon:     m3.IconComputer,
 		render: func(a *app, c *ui.Context) {
 			a.desktopCard(c)
+			a.lastFMCard(c)
 			a.keyboardCard(c)
 		},
 	},

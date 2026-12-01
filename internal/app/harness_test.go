@@ -1025,3 +1025,16 @@ func appendedPlaylistResponse(start, end int, next string) string {
 	}
 	return fmt.Sprintf(`{"onResponseReceivedActions":[{"appendContinuationItemsAction":{"continuationItems":[%s]}}]}`, strings.Join(items, ","))
 }
+
+// openSettingsTab shows the named Settings category. The page opens on Account,
+// so a test that drives another category's controls has to pick its tab first.
+func openSettingsTab(t testing.TB, a *app, title string) {
+	t.Helper()
+	for i, category := range settingsCategories {
+		if category.title == title {
+			a.settingsTab = i
+			return
+		}
+	}
+	t.Fatalf("no settings category %q", title)
+}
