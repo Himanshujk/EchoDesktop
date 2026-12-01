@@ -18,10 +18,10 @@ import (
 	"github.com/EchoMusicApp/Echo-Music/internal/artwork"
 	"github.com/EchoMusicApp/Echo-Music/internal/audio"
 	"github.com/EchoMusicApp/Echo-Music/internal/lyrics"
+	"github.com/EchoMusicApp/Echo-Music/internal/player"
 	"github.com/EchoMusicApp/Echo-Music/internal/proc"
 	"github.com/EchoMusicApp/Echo-Music/internal/report"
 	"github.com/EchoMusicApp/Echo-Music/internal/secretfile"
-	"github.com/EchoMusicApp/Echo-Music/internal/player"
 	"github.com/EchoMusicApp/Echo-Music/internal/youtube"
 )
 

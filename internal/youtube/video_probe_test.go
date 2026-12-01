@@ -17,20 +17,20 @@ func TestProbeVideoStream(t *testing.T) {
 	var res struct {
 		StreamingData struct {
 			Formats []struct {
-				Itag int `json:"itag"`
+				Itag     int    `json:"itag"`
 				MimeType string `json:"mimeType"`
-				Bitrate int `json:"bitrate"`
-				Width int `json:"width"`
-				Height int `json:"height"`
-				URL string `json:"url"`
+				Bitrate  int    `json:"bitrate"`
+				Width    int    `json:"width"`
+				Height   int    `json:"height"`
+				URL      string `json:"url"`
 			} `json:"formats"`
 			AdaptiveFormats []struct {
-				Itag int `json:"itag"`
+				Itag     int    `json:"itag"`
 				MimeType string `json:"mimeType"`
-				Bitrate int `json:"bitrate"`
-				Width int `json:"width"`
-				Height int `json:"height"`
-				URL string `json:"url"`
+				Bitrate  int    `json:"bitrate"`
+				Width    int    `json:"width"`
+				Height   int    `json:"height"`
+				URL      string `json:"url"`
 			} `json:"adaptiveFormats"`
 		} `json:"streamingData"`
 	}

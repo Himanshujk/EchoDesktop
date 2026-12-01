@@ -26,6 +26,7 @@ func (f *fakeHandler) ApplyControl(cmd ControlCommand) PeerState {
 	}
 	return f.state
 }
+
 func (f *fakeHandler) ApplyHandoff(payload HandoffPayload) PeerState {
 	f.state.Queue = payload.Items
 	f.state.Index = payload.Index
@@ -35,17 +36,18 @@ func (f *fakeHandler) ApplyHandoff(payload HandoffPayload) PeerState {
 	f.episodes = MergeEpisodeLists(f.episodes, payload.Episodes)
 	return f.state
 }
+
 func (f *fakeHandler) MergeEpisodes(episodes []EpisodeDTO) []EpisodeDTO {
 	f.episodes = MergeEpisodeLists(f.episodes, episodes)
 	return f.episodes
 }
-func (f *fakeHandler) OnPeersChanged([]Peer)                 {}
-func (f *fakeHandler) OnPairStart(PairStartPayload)          {}
+func (f *fakeHandler) OnPeersChanged([]Peer)        {}
+func (f *fakeHandler) OnPairStart(PairStartPayload) {}
 func (f *fakeHandler) OnPairVerify(PairVerifyRequest) PairVerifyResponse {
 	return PairVerifyResponse{OK: true}
 }
-func (f *fakeHandler) OnUnpair(string)                       {}
-func (f *fakeHandler) BuildSyncBundle() SyncBundle           { return SyncBundle{} }
+func (f *fakeHandler) OnUnpair(string)                         {}
+func (f *fakeHandler) BuildSyncBundle() SyncBundle             { return SyncBundle{} }
 func (f *fakeHandler) ApplySyncBundle(b SyncBundle) SyncBundle { return b }
 
 func TestMDNSPacketRoundtrip(t *testing.T) {

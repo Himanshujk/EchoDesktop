@@ -526,7 +526,8 @@ func (p *Player) decode(ctx context.Context, ffmpeg, url string, at time.Duratio
 func streamArgs(url string, at time.Duration, ranged bool, speed float64) []string {
 	args := []string{"-hide_banner", "-loglevel", "error", "-nostdin", "-xerror"}
 	if isHTTP(url) {
-		args = append(args,
+		args = append(
+			args,
 			"-protocol_whitelist", "http,https,httpproxy,tcp,tls,crypto",
 			"-reconnect", "1", "-reconnect_streamed", "1", "-reconnect_delay_max", "5",
 			"-rw_timeout", strconv.FormatInt(httpReadTimeout.Microseconds(), 10),
@@ -543,7 +544,8 @@ func streamArgs(url string, at time.Duration, ranged bool, speed float64) []stri
 	if speed != 1 {
 		args = append(args, "-af", tempoFilter(speed))
 	}
-	args = append(args,
+	args = append(
+		args,
 		"-vn", "-f", "s16le", "-acodec", "pcm_s16le",
 		"-ac", strconv.Itoa(channelCount), "-ar", strconv.Itoa(sampleRate),
 	)

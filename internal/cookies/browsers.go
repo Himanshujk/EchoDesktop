@@ -211,7 +211,8 @@ func firefoxProfileRoots(home, config, goos string) []string {
 	var roots []string
 	switch goos {
 	case "linux":
-		roots = append(roots,
+		roots = append(
+			roots,
 			filepath.Join(config, "mozilla", "firefox"),
 			filepath.Join(home, ".mozilla", "firefox"),
 			filepath.Join(home, ".var", "app", "org.mozilla.firefox", "config", "mozilla", "firefox"),
@@ -234,7 +235,8 @@ func zenProfileRoots(home, config, goos string) []string {
 	var roots []string
 	switch goos {
 	case "linux":
-		roots = append(roots,
+		roots = append(
+			roots,
 			filepath.Join(home, ".zen"),
 			filepath.Join(home, ".var", "app", zenFlatpak, ".zen"),
 		)

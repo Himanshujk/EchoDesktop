@@ -3,9 +3,9 @@ package app
 import (
 	"time"
 
-	"github.com/egoist/mygo/ui"
 	"github.com/EchoMusicApp/Echo-Music/internal/fonts"
 	"github.com/EchoMusicApp/Echo-Music/internal/m3"
+	"github.com/egoist/mygo/ui"
 )
 
 type themeState struct {

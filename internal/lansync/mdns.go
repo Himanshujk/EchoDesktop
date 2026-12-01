@@ -13,17 +13,17 @@ import (
 )
 
 const (
-	mdnsAddr        = "224.0.0.251:5353"
-	ServiceType     = "_echomusic._tcp.local."
-	dnsClassIN      = 1
-	dnsTypeA        = 1
-	dnsTypePTR      = 12
-	dnsTypeTXT      = 16
-	dnsTypeSRV      = 33
-	defaultTTL      = 120
-	peerExpiry      = 45 * time.Second
-	announceEvery   = 15 * time.Second
-	queryEvery      = 5 * time.Second
+	mdnsAddr      = "224.0.0.251:5353"
+	ServiceType   = "_echomusic._tcp.local."
+	dnsClassIN    = 1
+	dnsTypeA      = 1
+	dnsTypePTR    = 12
+	dnsTypeTXT    = 16
+	dnsTypeSRV    = 33
+	defaultTTL    = 120
+	peerExpiry    = 45 * time.Second
+	announceEvery = 15 * time.Second
+	queryEvery    = 5 * time.Second
 )
 
 type Peer struct {

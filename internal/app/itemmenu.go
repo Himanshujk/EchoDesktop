@@ -4,9 +4,9 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/egoist/mygo/ui"
 	"github.com/EchoMusicApp/Echo-Music/internal/m3"
 	"github.com/EchoMusicApp/Echo-Music/internal/youtube"
+	"github.com/egoist/mygo/ui"
 )
 
 type itemMenu struct {
