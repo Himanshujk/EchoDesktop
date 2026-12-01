@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"strconv"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/egoist/mygo"
@@ -60,6 +61,7 @@ type app struct {
 	lanSyncLogs          []string
 	lanLastSyncAt        time.Time
 	lanSyncBusy          bool
+	lanAuth              atomic.Pointer[lanCreds]
 
 	desktop      *desktop
 	router       *ui.Router
@@ -275,7 +277,10 @@ func (a *app) update(fn func()) {
 
 func (a *app) refresh() { a.desktop.invalidate() }
 
-func (a *app) saveSettings() { a.saver.Save(&a.settings) }
+func (a *app) saveSettings() {
+	a.publishLANAuth()
+	a.saver.Save(&a.settings)
+}
 
 func (a *app) client() *youtube.Client {
 	if s := a.account.session; s != nil {

@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"crypto/rand"
+	"crypto/subtle"
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
@@ -157,6 +158,10 @@ type Handler interface {
 	ApplySyncBundle(bundle SyncBundle) SyncBundle
 }
 
+// AuthFunc reports the currently paired peer and the shared pair token.
+// An empty token means nothing is paired, so every protected route is refused.
+type AuthFunc func() (peerID, token string)
+
 type Manager struct {
 	deviceID   string
 	deviceName string
@@ -164,6 +169,7 @@ type Manager struct {
 	handler    Handler
 
 	mu     sync.Mutex
+	auth   AuthFunc
 	cancel context.CancelFunc
 	srv    *http.Server
 	ln     net.Listener
@@ -193,6 +199,58 @@ func NewManager(deviceID, deviceName, platform string, handler Handler) *Manager
 
 func (m *Manager) DeviceID() string   { return m.deviceID }
 func (m *Manager) DeviceName() string { return m.deviceName }
+
+// SetAuth installs the source of the pair token. The server checks it on every
+// route except pairing, and the client sends it to the paired peer only.
+// f is called from HTTP goroutines, so it must be safe for concurrent use.
+func (m *Manager) SetAuth(f AuthFunc) {
+	m.mu.Lock()
+	m.auth = f
+	m.mu.Unlock()
+}
+
+func (m *Manager) authInfo() (peerID, token string) {
+	m.mu.Lock()
+	f := m.auth
+	m.mu.Unlock()
+	if f == nil {
+		return "", ""
+	}
+	return f()
+}
+
+// protected refuses requests that lack the pair token as a bearer credential.
+func (m *Manager) protected(next http.HandlerFunc) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		if !m.authorized(r) {
+			w.Header().Set("WWW-Authenticate", "Bearer")
+			http.Error(w, "unauthorized", http.StatusUnauthorized)
+			return
+		}
+		next(w, r)
+	}
+}
+
+func (m *Manager) authorized(r *http.Request) bool {
+	_, want := m.authInfo()
+	if want == "" {
+		return false
+	}
+	got, ok := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
+	if !ok {
+		return false
+	}
+	return subtle.ConstantTimeCompare([]byte(got), []byte(want)) == 1
+}
+
+// tokenFor returns the token to send to peer: only the paired peer ever gets it.
+func (m *Manager) tokenFor(peer Peer) string {
+	id, token := m.authInfo()
+	if token == "" || id == "" || peer.ID != id {
+		return ""
+	}
+	return token
+}
 
 func (m *Manager) Port() int {
 	m.mu.Lock()
@@ -228,18 +286,23 @@ func (m *Manager) Start(parent context.Context) error {
 	}
 
 	mux := http.NewServeMux()
-	mux.HandleFunc("/v1/state", m.handleState)
-	mux.HandleFunc("/v1/control", m.handleControl)
-	mux.HandleFunc("/v1/handoff", m.handleHandoff)
-	mux.HandleFunc("/v1/episodes/sync", m.handleEpisodesSync)
+	// Pairing is the only unauthenticated surface: it is how a peer earns the token.
 	mux.HandleFunc("/v1/pair/start", m.handlePairStart)
 	mux.HandleFunc("/v1/pair/verify", m.handlePairVerify)
-	mux.HandleFunc("/v1/pair/unpair", m.handlePairUnpair)
-	mux.HandleFunc("/v1/sync", m.handleSync)
+	mux.HandleFunc("/v1/state", m.protected(m.handleState))
+	mux.HandleFunc("/v1/control", m.protected(m.handleControl))
+	mux.HandleFunc("/v1/handoff", m.protected(m.handleHandoff))
+	mux.HandleFunc("/v1/episodes/sync", m.protected(m.handleEpisodesSync))
+	mux.HandleFunc("/v1/pair/unpair", m.protected(m.handlePairUnpair))
+	mux.HandleFunc("/v1/sync", m.protected(m.handleSync))
 
 	srv := &http.Server{
 		Handler:           mux,
 		ReadHeaderTimeout: 5 * time.Second,
+		ReadTimeout:       15 * time.Second,
+		WriteTimeout:      30 * time.Second,
+		IdleTimeout:       60 * time.Second,
+		MaxHeaderBytes:    16 << 10,
 	}
 
 	mdns := newMDNSService(m.deviceID, m.deviceName, m.platform, port, func(peers []Peer) {
@@ -472,11 +535,12 @@ func (m *Manager) handleSync(w http.ResponseWriter, r *http.Request) {
 
 func (m *Manager) FetchState(ctx context.Context, peer Peer) (PeerState, error) {
 	pCtx, cancel := context.WithTimeout(ctx, 900*time.Millisecond)
-	out, err := m.fetchStateURL(pCtx, peer.BaseURL()+"/v1/state")
+	token := m.tokenFor(peer)
+	out, err := m.fetchStateURL(pCtx, peer.BaseURL()+"/v1/state", token)
 	cancel()
 	if err != nil && peer.Host != "127.0.0.1" && peer.Port > 0 {
 		fbCtx, fbCancel := context.WithTimeout(context.Background(), 2*time.Second)
-		fb, fbErr := m.fetchStateURL(fbCtx, fmt.Sprintf("http://127.0.0.1:%d/v1/state", peer.Port))
+		fb, fbErr := m.fetchStateURL(fbCtx, fmt.Sprintf("http://127.0.0.1:%d/v1/state", peer.Port), token)
 		fbCancel()
 		if fbErr == nil {
 			return fb, nil
@@ -485,12 +549,13 @@ func (m *Manager) FetchState(ctx context.Context, peer Peer) (PeerState, error) 
 	return out, err
 }
 
-func (m *Manager) fetchStateURL(ctx context.Context, url string) (PeerState, error) {
+func (m *Manager) fetchStateURL(ctx context.Context, url, token string) (PeerState, error) {
 	var out PeerState
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
 	if err != nil {
 		return out, err
 	}
+	setBearer(req, token)
 	resp, err := m.client.Do(req)
 	if err != nil {
 		return out, err
@@ -505,49 +570,51 @@ func (m *Manager) fetchStateURL(ctx context.Context, url string) (PeerState, err
 
 func (m *Manager) SendControl(ctx context.Context, peer Peer, cmd ControlCommand) (PeerState, error) {
 	var out PeerState
-	err := m.postJSONWithFallback(ctx, peer, "/v1/control", cmd, &out)
+	err := m.postJSONWithFallback(ctx, peer, m.tokenFor(peer), "/v1/control", cmd, &out)
 	return out, err
 }
 
 func (m *Manager) SendHandoff(ctx context.Context, peer Peer, payload HandoffPayload) (PeerState, error) {
 	var out PeerState
-	err := m.postJSONWithFallback(ctx, peer, "/v1/handoff", payload, &out)
+	err := m.postJSONWithFallback(ctx, peer, m.tokenFor(peer), "/v1/handoff", payload, &out)
 	return out, err
 }
 
 func (m *Manager) SyncEpisodes(ctx context.Context, peer Peer, episodes []EpisodeDTO) ([]EpisodeDTO, error) {
 	var out EpisodesSyncPayload
-	err := m.postJSONWithFallback(ctx, peer, "/v1/episodes/sync", EpisodesSyncPayload{Episodes: episodes}, &out)
+	err := m.postJSONWithFallback(ctx, peer, m.tokenFor(peer), "/v1/episodes/sync", EpisodesSyncPayload{Episodes: episodes}, &out)
 	return out.Episodes, err
 }
 
 func (m *Manager) SendPairStart(ctx context.Context, peer Peer, req PairStartPayload) error {
-	return m.postJSONWithFallback(ctx, peer, "/v1/pair/start", req, nil)
+	return m.postJSONWithFallback(ctx, peer, "", "/v1/pair/start", req, nil)
 }
 
 func (m *Manager) SendPairVerify(ctx context.Context, peer Peer, req PairVerifyRequest) (PairVerifyResponse, error) {
 	var out PairVerifyResponse
-	err := m.postJSONWithFallback(ctx, peer, "/v1/pair/verify", req, &out)
+	err := m.postJSONWithFallback(ctx, peer, "", "/v1/pair/verify", req, &out)
 	return out, err
 }
 
-func (m *Manager) SendUnpair(ctx context.Context, peer Peer, deviceID string) error {
-	return m.postJSONWithFallback(ctx, peer, "/v1/pair/unpair", map[string]string{"deviceId": deviceID}, nil)
+// SendUnpair takes the token explicitly: callers clear their own pairing before
+// the request goes out, so it can no longer be read from SetAuth.
+func (m *Manager) SendUnpair(ctx context.Context, peer Peer, deviceID, token string) error {
+	return m.postJSONWithFallback(ctx, peer, token, "/v1/pair/unpair", map[string]string{"deviceId": deviceID}, nil)
 }
 
 func (m *Manager) SendSync(ctx context.Context, peer Peer, bundle SyncBundle) (SyncBundle, error) {
 	var out SyncBundle
-	err := m.postJSONWithFallback(ctx, peer, "/v1/sync", bundle, &out)
+	err := m.postJSONWithFallback(ctx, peer, m.tokenFor(peer), "/v1/sync", bundle, &out)
 	return out, err
 }
 
-func (m *Manager) postJSONWithFallback(ctx context.Context, peer Peer, path string, body any, out any) error {
+func (m *Manager) postJSONWithFallback(ctx context.Context, peer Peer, token, path string, body any, out any) error {
 	pCtx, cancel := context.WithTimeout(ctx, 900*time.Millisecond)
-	err := m.postJSON(pCtx, peer.BaseURL()+path, body, out)
+	err := m.postJSON(pCtx, peer.BaseURL()+path, token, body, out)
 	cancel()
 	if err != nil && peer.Host != "127.0.0.1" && peer.Port > 0 {
 		fbCtx, fbCancel := context.WithTimeout(context.Background(), 2500*time.Millisecond)
-		fbErr := m.postJSON(fbCtx, fmt.Sprintf("http://127.0.0.1:%d%s", peer.Port, path), body, out)
+		fbErr := m.postJSON(fbCtx, fmt.Sprintf("http://127.0.0.1:%d%s", peer.Port, path), token, body, out)
 		fbCancel()
 		if fbErr == nil {
 			return nil
@@ -556,7 +623,7 @@ func (m *Manager) postJSONWithFallback(ctx context.Context, peer Peer, path stri
 	return err
 }
 
-func (m *Manager) postJSON(ctx context.Context, url string, body any, out any) error {
+func (m *Manager) postJSON(ctx context.Context, url, token string, body any, out any) error {
 	raw, err := json.Marshal(body)
 	if err != nil {
 		return err
@@ -566,6 +633,7 @@ func (m *Manager) postJSON(ctx context.Context, url string, body any, out any) e
 		return err
 	}
 	req.Header.Set("Content-Type", "application/json")
+	setBearer(req, token)
 	resp, err := m.client.Do(req)
 	if err != nil {
 		return err
@@ -645,6 +713,12 @@ func firstNonEmpty(a, b string) string {
 		return a
 	}
 	return b
+}
+
+func setBearer(req *http.Request, token string) {
+	if token != "" {
+		req.Header.Set("Authorization", "Bearer "+token)
+	}
 }
 
 func decodeJSONBody(body io.Reader, dst any) error {

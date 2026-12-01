@@ -2,7 +2,11 @@ package lansync
 
 import (
 	"context"
+	"fmt"
 	"net"
+	"net/http"
+	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 )
@@ -96,6 +100,7 @@ func TestHTTPControlHandoffAndEpisodeSync(t *testing.T) {
 		episodes: []EpisodeDTO{{VideoID: "ep1", PositionMs: 30000, UpdatedAt: 100}},
 	}
 	mgr := NewManager("desk-1", "Mac", "desktop", h)
+	mgr.SetAuth(func() (string, string) { return "desk-1", "secret-token" })
 	if err := mgr.Start(context.Background()); err != nil {
 		t.Fatalf("Start: %v", err)
 	}
@@ -124,5 +129,134 @@ func TestHTTPControlHandoffAndEpisodeSync(t *testing.T) {
 	merged, err := mgr.SyncEpisodes(ctx, peer, []EpisodeDTO{{VideoID: "ep2", PositionMs: 12000, UpdatedAt: 150}})
 	if err != nil || len(merged) != 2 {
 		t.Fatalf("episode sync failed: merged=%+v err=%v", merged, err)
+	}
+}
+
+// rawClient never reuses a connection: every test manager prefers the same port,
+// so a pooled connection to a previous test's server would be reset.
+var rawClient = &http.Client{Transport: &http.Transport{DisableKeepAlives: true}}
+
+func startAuthManager(t *testing.T, peerID, token string) (*Manager, string) {
+	t.Helper()
+	mgr := NewManager("desk-1", "Mac", "desktop", &fakeHandler{})
+	mgr.SetAuth(func() (string, string) { return peerID, token })
+	if err := mgr.Start(context.Background()); err != nil {
+		t.Fatalf("Start: %v", err)
+	}
+	t.Cleanup(mgr.Stop)
+	return mgr, fmt.Sprintf("http://127.0.0.1:%d", mgr.Port())
+}
+
+func TestProtectedRoutesRequirePairToken(t *testing.T) {
+	routes := []struct{ method, path string }{
+		{http.MethodGet, "/v1/state"},
+		{http.MethodPost, "/v1/control"},
+		{http.MethodPost, "/v1/handoff"},
+		{http.MethodPost, "/v1/episodes/sync"},
+		{http.MethodPost, "/v1/sync"},
+		{http.MethodPost, "/v1/pair/unpair"},
+	}
+	cases := []struct {
+		name   string
+		want   string // token the server holds
+		header string
+		status int
+	}{
+		{"no header", "tok", "", http.StatusUnauthorized},
+		{"wrong token", "tok", "Bearer nope", http.StatusUnauthorized},
+		{"wrong scheme", "tok", "Basic tok", http.StatusUnauthorized},
+		{"bare token", "tok", "tok", http.StatusUnauthorized},
+		{"nothing paired rejects empty bearer", "", "Bearer ", http.StatusUnauthorized},
+		{"nothing paired rejects any bearer", "", "Bearer tok", http.StatusUnauthorized},
+		{"correct token", "tok", "Bearer tok", http.StatusOK},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			_, base := startAuthManager(t, "phone-1", c.want)
+			for _, r := range routes {
+				req, err := http.NewRequest(r.method, base+r.path, strings.NewReader("{}"))
+				if err != nil {
+					t.Fatal(err)
+				}
+				if c.header != "" {
+					req.Header.Set("Authorization", c.header)
+				}
+				resp, err := rawClient.Do(req)
+				if err != nil {
+					t.Fatal(err)
+				}
+				resp.Body.Close()
+				if resp.StatusCode != c.status {
+					t.Errorf("%s %s: status %d, want %d", r.method, r.path, resp.StatusCode, c.status)
+				}
+			}
+		})
+	}
+}
+
+func TestPairingRoutesStayOpen(t *testing.T) {
+	_, base := startAuthManager(t, "", "")
+	for _, path := range []string{"/v1/pair/start", "/v1/pair/verify"} {
+		resp, err := rawClient.Post(base+path, "application/json", strings.NewReader("{}"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		resp.Body.Close()
+		if resp.StatusCode != http.StatusOK {
+			t.Errorf("%s: status %d, want 200 without a token", path, resp.StatusCode)
+		}
+	}
+}
+
+func TestTokenIsSentOnlyToPairedPeer(t *testing.T) {
+	got := make(chan string, 4)
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		got <- r.Header.Get("Authorization")
+		writeJSON(w, PeerState{})
+	}))
+	defer srv.Close()
+	addr := srv.Listener.Addr().(*net.TCPAddr)
+
+	mgr := NewManager("desk-1", "Mac", "desktop", &fakeHandler{})
+	mgr.SetAuth(func() (string, string) { return "phone-1", "tok" })
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+	defer cancel()
+
+	cases := []struct{ name, peerID, want string }{
+		{"paired peer gets the token", "phone-1", "Bearer tok"},
+		{"stranger gets nothing", "rogue-9", ""},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			peer := Peer{ID: c.peerID, Host: "127.0.0.1", Port: addr.Port}
+			if _, err := mgr.FetchState(ctx, peer); err != nil {
+				t.Fatal(err)
+			}
+			if h := <-got; h != c.want {
+				t.Errorf("Authorization = %q, want %q", h, c.want)
+			}
+		})
+	}
+}
+
+func TestSendUnpairUsesExplicitToken(t *testing.T) {
+	got := make(chan string, 1)
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		got <- r.Header.Get("Authorization")
+		writeJSON(w, map[string]any{"ok": true})
+	}))
+	defer srv.Close()
+	addr := srv.Listener.Addr().(*net.TCPAddr)
+
+	mgr := NewManager("desk-1", "Mac", "desktop", &fakeHandler{})
+	mgr.SetAuth(func() (string, string) { return "", "" }) // pairing already cleared locally
+	peer := Peer{ID: "phone-1", Host: "127.0.0.1", Port: addr.Port}
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+	defer cancel()
+	if err := mgr.SendUnpair(ctx, peer, "desk-1", "old-token"); err != nil {
+		t.Fatal(err)
+	}
+	if h := <-got; h != "Bearer old-token" {
+		t.Errorf("Authorization = %q, want the explicit token", h)
 	}
 }

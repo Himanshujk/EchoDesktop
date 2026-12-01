@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"crypto/rand"
+	"crypto/subtle"
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
@@ -26,7 +27,10 @@ type hostPairState struct {
 	peer      lansync.Peer
 	code      string
 	expiresAt time.Time
+	failures  int
 }
+
+const maxPairAttempts = 5
 
 func randomSixDigitCode() string {
 	n, err := rand.Int(rand.Reader, big.NewInt(900000))
@@ -106,7 +110,14 @@ func (a *app) handleDesktopPairVerify(req lansync.PairVerifyRequest) lansync.Pai
 	if hp == nil || time.Now().After(hp.expiresAt) {
 		return lansync.PairVerifyResponse{OK: false, Error: "Code expired. Check Desktop for the new code."}
 	}
-	if strings.TrimSpace(req.Code) != hp.code {
+	if subtle.ConstantTimeCompare([]byte(strings.TrimSpace(req.Code)), []byte(hp.code)) != 1 {
+		// A 6-digit code is brute-forceable from the LAN, so burn it after a few misses.
+		hp.failures++
+		if hp.failures >= maxPairAttempts {
+			a.hostPair = nil
+			a.refresh()
+			return lansync.PairVerifyResponse{OK: false, Error: "Too many incorrect codes. Start pairing again."}
+		}
 		return lansync.PairVerifyResponse{OK: false, Error: "Incorrect 6-digit code."}
 	}
 	token := randomPairToken()
@@ -240,6 +251,7 @@ func (a *app) submitPairCode() {
 }
 
 func (a *app) unpairPeer(peer lansync.Peer) {
+	token := a.settings.PairToken // the peer only honors the unpair request with it
 	a.settings.PairedPeerID = ""
 	a.settings.PairedPeerName = ""
 	a.settings.PairToken = ""
@@ -250,7 +262,7 @@ func (a *app) unpairPeer(peer lansync.Peer) {
 		a.run(func() {
 			ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 			defer cancel()
-			_ = mgr.SendUnpair(ctx, peer, mgr.DeviceID())
+			_ = mgr.SendUnpair(ctx, peer, mgr.DeviceID(), token)
 		})
 	}
 	a.refresh()

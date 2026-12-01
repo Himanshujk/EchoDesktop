@@ -162,6 +162,7 @@ func (a *app) reloadSettings(data []byte) {
 	}
 	previous := a.settings
 	a.settings = next
+	a.publishLANAuth()
 	a.applyReloadedSettings(previous)
 	a.refresh()
 }

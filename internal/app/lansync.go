@@ -28,6 +28,13 @@ func (a *app) syncLANSync() {
 		return
 	}
 	mgr := lansync.NewManager(a.settings.DeviceID, a.settings.DeviceName, "desktop", &appLANHandler{a: a})
+	a.publishLANAuth()
+	mgr.SetAuth(func() (string, string) {
+		if c := a.lanAuth.Load(); c != nil {
+			return c.peerID, c.token
+		}
+		return "", ""
+	})
 	if a.settings.DeviceID == "" {
 		a.settings.DeviceID = mgr.DeviceID()
 		a.saveSettings()
@@ -42,6 +49,14 @@ func (a *app) syncLANSync() {
 	a.lanPeers = mgr.Peers()
 	a.loadSyncedPlaylists()
 	log.Printf("lansync: started as %q (%s) on port %d", mgr.DeviceName(), mgr.DeviceID(), mgr.Port())
+}
+
+type lanCreds struct{ peerID, token string }
+
+// publishLANAuth mirrors the pairing state for the LAN server, which reads it
+// from HTTP goroutines while settings belong to the UI thread.
+func (a *app) publishLANAuth() {
+	a.lanAuth.Store(&lanCreds{peerID: a.settings.PairedPeerID, token: a.settings.PairToken})
 }
 
 func (a *app) closeLANSync() {
