@@ -27,12 +27,23 @@ jobs:
         run: |
           unformatted="$(gofmt -l .)"
           if [ -n "$unformatted" ]; then
-            echo "::warning::Unformatted Go files found:"
+            echo "::error::Unformatted Go files found (run gofmt -w .):"
             echo "$unformatted"
+            exit 1
           fi
 
       - name: Check go.mod and go.sum are tidy
         run: go mod tidy -diff
+
+      - name: Lint
+        uses: golangci/golangci-lint-action@v8
+        with:
+          version: v2.15.0
+
+      # Unpinned on purpose: an old govulncheck cannot read sources newer than
+      # the Go it was built with.
+      - name: Check for known vulnerabilities
+        run: go run golang.org/x/vuln/cmd/govulncheck@latest ./...
 
       - name: Cross-compile all release targets
         run: |
@@ -96,17 +107,17 @@ jobs:
             go test -race $pkgs
           fi
 
+      # No -race here: the UI suite takes about 80 s without it and over 10 min with it.
       - name: Run app UI tests
-        continue-on-error: true
         shell: bash
         run: |
           if [ "${{ matrix.platform }}" = "windows" ]; then
             modfile="$(./scripts/dux-go-modfile.sh)"
             GOFLAGS="-modfile=${modfile}" go test ./internal/app
           elif [ "${{ matrix.platform }}" = "linux" ] && command -v dbus-run-session >/dev/null 2>&1; then
-            dbus-run-session -- go test -race ./internal/app
+            dbus-run-session -- go test ./internal/app
           else
-            go test -race ./internal/app
+            go test ./internal/app
           fi
 
   build-packages:
