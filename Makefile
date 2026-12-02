@@ -22,6 +22,8 @@ RUNNING = ps -axo comm= | grep -Fxq "$(DEST)/Contents/MacOS/$(APP_NAME)"
 .DEFAULT_GOAL := help
 # Version of the release `mac-publish` makes: the "version" in mygo.json.
 VERSION := $(shell sed -n 's/^ *"version": "\(.*\)",$$/\1/p' mygo.json | head -1)
+# The repo updates are published to, named explicitly for gh (see scripts/release.sh).
+UPDATE_REPO := $(shell jq -r .updates.github mygo.json)
 # Keychain item holding the secret key that signs updates. Installed apps accept only updates
 # signed with it, so back it up: losing it strands every installed copy.
 UPDATE_KEY_ITEM ?= echo-music-update-key
@@ -70,7 +72,7 @@ mac-publish:
 	@git diff --quiet && git diff --cached --quiet || { echo "make: commit your changes first" >&2; exit 1; }
 	@git fetch -q origin main && [ "$$(git rev-parse HEAD)" = "$$(git rev-parse origin/main)" ] \
 		|| { echo "make: push main first; the release must match the code you pushed" >&2; exit 1; }
-	@if gh release view "v$(VERSION)" --json isDraft --jq '.isDraft' 2>/dev/null | grep -qx false; then \
+	@if gh release view "v$(VERSION)" --repo "$(UPDATE_REPO)" --json isDraft --jq '.isDraft' 2>/dev/null | grep -qx false; then \
 		echo "make: v$(VERSION) is already published; bump the version in mygo.json first" >&2; exit 1; fi
 	@key="$$(security find-generic-password -s $(UPDATE_KEY_ITEM) -w)" \
 		|| { echo "make: no Keychain item $(UPDATE_KEY_ITEM)" >&2; exit 1; }; \

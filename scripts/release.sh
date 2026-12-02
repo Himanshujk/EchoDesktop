@@ -20,6 +20,10 @@ for arg in "$@"; do
   esac
 done
 
+# Name the repo outright: gh has no default repository in some shells and then fails (or, in a
+# check like `gh release view`, looks like "no such release").
+repo="$(jq -r .updates.github mygo.json)"
+[ -n "$repo" ] && [ "$repo" != null ] || fail "updates.github is not set in mygo.json"
 old="$(jq -r .version mygo.json)"
 code="$(jq -r .versionCode mygo.json)"
 [[ "$old" =~ ^([0-9]+)\.([0-9]+)\.([0-9]+)$ ]] || fail "version '$old' in mygo.json is not x.y.z"
@@ -39,7 +43,8 @@ echo "Release $old ($code) -> $new ($newcode), tag $tag"
 git diff --quiet && git diff --cached --quiet || fail "commit or stash your changes first"
 git fetch -q origin main
 [ "$(git rev-parse HEAD)" = "$(git rev-parse origin/main)" ] || fail "main is not in sync with origin/main; pull or push first"
-if gh release view "$tag" >/dev/null 2>&1; then fail "$tag already exists; nothing to do"; fi
+gh repo view "$repo" >/dev/null 2>&1 || fail "cannot reach $repo with gh; run gh auth status"
+if gh release view "$tag" --repo "$repo" >/dev/null 2>&1; then fail "$tag already exists; nothing to do"; fi
 
 if [ -z "$yes" ]; then
   read -r -p "Bump, push main, and publish $tag publicly? [y/N] " answer
@@ -56,5 +61,5 @@ git push -q origin main
 echo "Pushed chore(release): $new"
 
 make mac-publish
-gh release edit "$tag" --draft=false
-echo "Published $tag: $(gh release view "$tag" --json url -q .url)"
+gh release edit "$tag" --repo "$repo" --draft=false
+echo "Published $tag: $(gh release view "$tag" --repo "$repo" --json url -q .url)"
