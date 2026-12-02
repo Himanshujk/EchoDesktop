@@ -15,6 +15,9 @@ import (
 	"testing"
 	"time"
 
+	"github.com/egoist/mygo"
+	"github.com/egoist/mygo/plugins/updater/native"
+
 	"github.com/EchoMusicApp/Echo-Music/internal/artwork"
 	"github.com/EchoMusicApp/Echo-Music/internal/audio"
 	"github.com/EchoMusicApp/Echo-Music/internal/lyrics"
@@ -299,7 +302,11 @@ const episodeDetailsResponse = `{"contents":{"sectionListRenderer":{"contents":[
 	]}
 }}]}}}`
 
+// Run registers the update plugin; its preferences panic until something has.
+var useUpdaterPlugin sync.Once
+
 func newTestApp(t testing.TB) *app {
+	useUpdaterPlugin.Do(func() { mygo.Use(native.Plugin) })
 	a := newApp()
 	options := []player.Option{player.WithNullAudio()}
 	if ffmpeg, err := proc.Tool("ffmpeg"); err == nil {

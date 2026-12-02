@@ -138,7 +138,6 @@ type app struct {
 
 	crash          *crashState
 	toolHelp       *toolHelpState
-	updates        updateState
 	newPlaylist    *newPlaylistState
 	deletePlaylist *deletePlaylistState
 	addToPlaylist  *addToPlaylistState

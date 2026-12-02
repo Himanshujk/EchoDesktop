@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/egoist/mygo"
+	"github.com/egoist/mygo/plugins/updater"
 	"github.com/egoist/mygo/plugins/updater/native"
 	"github.com/egoist/mygo/ui"
 
@@ -116,6 +117,7 @@ func Run() {
 		a.every(persistInterval, func() { a.update(a.persistPlayback) })
 		a.every(freeOSMemoryInterval, debug.FreeOSMemory)
 		a.watchSettings()
+		updater.OnChange(func() { a.update(a.refresh) })
 		a.syncMCP()
 		a.syncLANSync()
 		a.every(30*time.Second, a.syncEpisodesWithPeers)

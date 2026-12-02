@@ -20,11 +20,18 @@ SIGN_IDENTITY ?=
 RUNNING = ps -axo comm= | grep -Fxq "$(DEST)/Contents/MacOS/$(APP_NAME)"
 
 .DEFAULT_GOAL := help
-.PHONY: help mac-build mac-install
+# Version of the release `mac-publish` makes: the "version" in mygo.json.
+VERSION := $(shell sed -n 's/^ *"version": "\(.*\)",$$/\1/p' mygo.json | head -1)
+# Keychain item holding the secret key that signs updates. Installed apps accept only updates
+# signed with it, so back it up: losing it strands every installed copy.
+UPDATE_KEY_ITEM ?= echo-music-update-key
+
+.PHONY: help mac-build mac-install mac-publish
 
 help:
 	@echo "make mac-build    build $(BUNDLE) into $(DIST)/ for $(PLATFORM)"
 	@echo "make mac-install  build, quit the running app, replace $(DEST), reopen it"
+	@echo "make mac-publish  build v$(VERSION) signed for updates and upload it as a DRAFT GitHub release"
 	@echo ""
 	@echo "Options: ARCH=arm64|amd64  NO_OPEN=1  SIGN_IDENTITY=..."
 	@echo "Settings, cookies and history live in ~/Library/Application Support and are never touched."
@@ -54,3 +61,16 @@ mac-install: mac-build
 	@rm -rf "$(DEST).new" && ditto "$(BUILT)" "$(DEST).new" && rm -rf "$(DEST)" && mv "$(DEST).new" "$(DEST)"
 	@[ -n "$(NO_OPEN)" ] || { echo "Opening $(APP_NAME)"; open "$(DEST)"; }
 	@echo "Installed $(DEST)"
+
+# Installed copies update themselves from the GitHub release this creates. mygo uploads it as a
+# draft, so nothing is public until you publish it: gh release edit v$(VERSION) --draft=false
+mac-publish:
+	@git diff --quiet && git diff --cached --quiet || { echo "make: commit your changes first" >&2; exit 1; }
+	@git fetch -q origin main && [ "$$(git rev-parse HEAD)" = "$$(git rev-parse origin/main)" ] \
+		|| { echo "make: push main first; the release must match the code you pushed" >&2; exit 1; }
+	@if gh release view "v$(VERSION)" --json isDraft --jq '.isDraft' 2>/dev/null | grep -qx false; then \
+		echo "make: v$(VERSION) is already published; bump the version in mygo.json first" >&2; exit 1; fi
+	@key="$$(security find-generic-password -s $(UPDATE_KEY_ITEM) -w)" \
+		|| { echo "make: no Keychain item $(UPDATE_KEY_ITEM)" >&2; exit 1; }; \
+	MYGO_UPDATER_PRIVATE_KEY="$$key" go tool mygo build -o $(DIST) -platform darwin/$(ARCH) -upload
+	@echo "Draft release v$(VERSION) created. Review it, then publish: gh release edit v$(VERSION) --draft=false"

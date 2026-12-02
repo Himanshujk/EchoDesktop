@@ -68,7 +68,6 @@ type Settings struct {
 	UsagePingDetails   bool              `json:"usagePingDetails,omitempty"`
 	UsagePingSent      bool              `json:"usagePingSent,omitempty"`
 	CrashReports       bool              `json:"crashReports,omitempty"`
-	AutoCheckUpdates   *bool             `json:"autoCheckUpdates,omitempty"`
 	LANSync            *bool             `json:"lanSync,omitempty"`
 	DeviceID           string            `json:"deviceId,omitempty"`
 	DeviceName         string            `json:"deviceName,omitempty"`

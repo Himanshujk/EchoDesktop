@@ -25,6 +25,23 @@ Thank you for helping improve **Echo Music Desktop**, the native desktop client 
    ```
    Run `make help` for options. Your settings and data are never touched.
 
+## Releasing an update (maintainers)
+
+Installed copies update themselves from the GitHub releases of the repo named in `mygo.json`
+(`updates.github`), and accept only updates signed with the secret key that matches
+`updates.publicKey` there. Settings → About & Support → Updates checks once a day and offers to
+install and relaunch; it shows why when a build cannot update itself (development builds).
+
+1. Bump `version`, `versionCode` and the two `CFBundle*` strings in `mygo.json`, commit, and push `main`.
+2. `make mac-publish` builds the app, signs the update with the Keychain item `echo-music-update-key`,
+   and uploads it as a **draft** release. It refuses on uncommitted or unpushed work and when the
+   version is already published.
+3. Review the draft, then publish it: `gh release edit v<version> --draft=false`.
+
+The key pair comes from `go tool mygo keygen`. Keep the secret in the Keychain (never in the repo) and
+back it up: losing it strands every installed copy, since they trust only that public key. A build
+made with another public key never accepts these releases.
+
 ## Code Style & Checks
 
 - Format all Go code with `gofmt`.

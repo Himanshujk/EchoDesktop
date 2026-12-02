@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/egoist/mygo"
+	"github.com/egoist/mygo/plugins/updater"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/EchoMusicApp/Echo-Music/internal/m3"
@@ -17,36 +18,22 @@ func (a *app) updatesCard(c *ui.Context) {
 		version := currentAppVersion()
 		ui.Column(c).Gap(12).Children(func() {
 			ui.Row(c).Gap(16).AlignItems(ui.Center).Children(func() {
-				settingLabel(c, "Echo Music "+version, a.updateSubtitle()).Grow(1)
-				label := "Check for updates"
-				if a.updates.check.busy() {
-					label = "Checking…"
-				}
+				settingLabel(c, "Echo Music "+version, updateSubtitle()).Grow(1)
 				if m3.Button(c, m3.ButtonSpec{
-					Label: label, Kind: m3.Tonal, Size: m3.Small40, Disabled: a.updates.check.busy(), Key: "check-updates",
+					Label: "Check for updates", Kind: m3.Tonal, Size: m3.Small40, Key: "check-updates",
 				}).Clicked() {
-					a.checkForUpdates(true)
+					updater.CheckForUpdates()
 				}
 			})
 			ui.Row(c).Gap(16).AlignItems(ui.Center).Children(func() {
 				settingLabel(c, "Check automatically", "Check GitHub releases for a new version once a day.").Grow(1)
-				on := a.autoCheckUpdatesOn()
+				on := updater.AutomaticChecks()
 				if m3.Switch(c, &on, "Check automatically").Changed() {
-					a.setAutoCheckUpdates(on)
+					updater.SetAutomaticChecks(on)
 				}
 			})
 		})
 	})
-}
-
-func (a *app) updateSubtitle() string {
-	if a.updates.available != "" {
-		return "Echo Music " + a.updates.available + " is available."
-	}
-	if !a.updates.lastChecked.IsZero() {
-		return "Last checked " + a.updates.lastChecked.Format("Jan 2, 15:04") + "."
-	}
-	return "Checks version tags from GitHub releases."
 }
 
 type supportOption struct {

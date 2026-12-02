@@ -74,10 +74,6 @@ func (a *app) view(c *ui.Context) {
 	a.toolHelpDialog(c)
 	a.nerdDialog(c)
 	a.privacyDialog(c)
-	if a.desktop != nil && a.autoCheckUpdatesOn() && !a.updates.checkedOnce {
-		a.checkForUpdates(false)
-	}
-	a.updateDialog(c)
 	a.crashDialog(c)
 	m3.Snackbars(c, 0)
 	a.shortcuts(c)
