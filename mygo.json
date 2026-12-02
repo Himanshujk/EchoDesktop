@@ -1,14 +1,14 @@
 {
   "name": "Echo Music",
   "identifier": "echo.music.iad1tya",
-  "version": "1.0.2",
-  "versionCode": 102,
+  "version": "1.0.3",
+  "versionCode": 103,
   "out": "build",
   "urlSchemes": ["echomusic", "echo"],
   "macos": {
     "infoPlist": {
-      "CFBundleVersion": "102",
-      "CFBundleShortVersionString": "1.0.2"
+      "CFBundleVersion": "103",
+      "CFBundleShortVersionString": "1.0.3"
     }
   },
   "updates": {
