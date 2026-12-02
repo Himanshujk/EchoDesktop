@@ -18,6 +18,12 @@ Thank you for helping improve **Echo Music Desktop**, the native desktop client 
    ```bash
    ./scripts/fetch-tools.sh darwin-arm64
    ```
+5. On a Mac, build the app and install or update it in `/Applications` in one step:
+   ```bash
+   make mac-install   # builds, quits the running app, replaces it, reopens it
+   make mac-build     # only builds, into dist/
+   ```
+   Run `make help` for options. Your settings and data are never touched.
 
 ## Code Style & Checks
 
