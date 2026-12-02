@@ -26,14 +26,15 @@ VERSION := $(shell sed -n 's/^ *"version": "\(.*\)",$$/\1/p' mygo.json | head -1
 # signed with it, so back it up: losing it strands every installed copy.
 UPDATE_KEY_ITEM ?= echo-music-update-key
 
-.PHONY: help mac-build mac-install mac-publish
+.PHONY: help mac-build mac-install mac-publish release
 
 help:
 	@echo "make mac-build    build $(BUNDLE) into $(DIST)/ for $(PLATFORM)"
 	@echo "make mac-install  build, quit the running app, replace $(DEST), reopen it"
 	@echo "make mac-publish  build v$(VERSION) signed for updates and upload it as a DRAFT GitHub release"
+	@echo "make release    bump the version, push main, build, sign and PUBLISH the release (BUMP=patch|minor|major)"
 	@echo ""
-	@echo "Options: ARCH=arm64|amd64  NO_OPEN=1  SIGN_IDENTITY=..."
+	@echo "Options: ARCH=arm64|amd64  NO_OPEN=1  SIGN_IDENTITY=...  BUMP=patch  YES=1 (no question)"
 	@echo "Settings, cookies and history live in ~/Library/Application Support and are never touched."
 
 # The bundled ffmpeg, yt-dlp and QuickJS are fetched only when this platform's are missing.
@@ -74,3 +75,8 @@ mac-publish:
 		|| { echo "make: no Keychain item $(UPDATE_KEY_ITEM)" >&2; exit 1; }; \
 	MYGO_UPDATER_PRIVATE_KEY="$$key" go tool mygo build -o $(DIST) -platform darwin/$(ARCH) -upload
 	@echo "Draft release v$(VERSION) created. Review it, then publish: gh release edit v$(VERSION) --draft=false"
+
+# Bump -> commit -> push main -> mac-publish -> publish the draft. See scripts/release.sh.
+BUMP ?= patch
+release:
+	scripts/release.sh $(BUMP) $(if $(YES),--yes)
