@@ -1,9 +1,9 @@
 name: Release
 
+# Manual only. Releases are published from a Mac with `make mac-publish`, which signs the update that
+# installed apps trust. Starting this on the tag that publishing creates would overwrite that
+# release's notes and attach unsigned installers, so run it by hand when you want them.
 on:
-  push:
-    tags:
-      - "v*"
   workflow_dispatch:
     inputs:
       tag:
