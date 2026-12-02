@@ -176,6 +176,8 @@ type Manager struct {
 	mdns   *mdnsService
 	port   int
 	client *http.Client
+	// longClient has no timeout of its own: the caller's context bounds it.
+	longClient *http.Client
 }
 
 func NewManager(deviceID, deviceName, platform string, handler Handler) *Manager {
@@ -194,6 +196,7 @@ func NewManager(deviceID, deviceName, platform string, handler Handler) *Manager
 		platform:   platform,
 		handler:    handler,
 		client:     &http.Client{Timeout: 5 * time.Second},
+		longClient: &http.Client{},
 	}
 }
 
@@ -609,12 +612,23 @@ func (m *Manager) SendSync(ctx context.Context, peer Peer, bundle SyncBundle) (S
 }
 
 func (m *Manager) postJSONWithFallback(ctx context.Context, peer Peer, token, path string, body any, out any) error {
-	pCtx, cancel := context.WithTimeout(ctx, 900*time.Millisecond)
-	err := m.postJSON(pCtx, peer.BaseURL()+path, token, body, out)
+	// Control and handoff are small and answered at once, so a quiet peer is declared dead fast
+	// and the loopback fallback gets its turn. A sync carries every playlist and the peer has to
+	// apply it and read its own database before replying, which takes seconds on a phone: give it
+	// the caller's whole deadline instead of cutting it off after 900 ms.
+	hc, first := m.client, 900*time.Millisecond
+	if path == "/v1/sync" {
+		hc, first = m.longClient, 0
+	}
+	pCtx, cancel := ctx, context.CancelFunc(func() {})
+	if first > 0 {
+		pCtx, cancel = context.WithTimeout(ctx, first)
+	}
+	err := m.postJSON(pCtx, hc, peer.BaseURL()+path, token, body, out)
 	cancel()
 	if err != nil && peer.Host != "127.0.0.1" && peer.Port > 0 {
 		fbCtx, fbCancel := context.WithTimeout(context.Background(), 2500*time.Millisecond)
-		fbErr := m.postJSON(fbCtx, fmt.Sprintf("http://127.0.0.1:%d%s", peer.Port, path), token, body, out)
+		fbErr := m.postJSON(fbCtx, hc, fmt.Sprintf("http://127.0.0.1:%d%s", peer.Port, path), token, body, out)
 		fbCancel()
 		if fbErr == nil {
 			return nil
@@ -623,7 +637,7 @@ func (m *Manager) postJSONWithFallback(ctx context.Context, peer Peer, token, pa
 	return err
 }
 
-func (m *Manager) postJSON(ctx context.Context, url, token string, body any, out any) error {
+func (m *Manager) postJSON(ctx context.Context, hc *http.Client, url, token string, body any, out any) error {
 	raw, err := json.Marshal(body)
 	if err != nil {
 		return err
@@ -634,7 +648,7 @@ func (m *Manager) postJSON(ctx context.Context, url, token string, body any, out
 	}
 	req.Header.Set("Content-Type", "application/json")
 	setBearer(req, token)
-	resp, err := m.client.Do(req)
+	resp, err := hc.Do(req)
 	if err != nil {
 		return err
 	}

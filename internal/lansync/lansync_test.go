@@ -260,3 +260,33 @@ func TestSendUnpairUsesExplicitToken(t *testing.T) {
 		t.Errorf("Authorization = %q, want the explicit token", h)
 	}
 }
+
+// slowSyncHandler answers /v1/sync late, like a phone that has to apply a big bundle and
+// read its own database before it can reply.
+type slowSyncHandler struct {
+	*fakeHandler
+	delay time.Duration
+}
+
+func (h *slowSyncHandler) ApplySyncBundle(b SyncBundle) SyncBundle {
+	time.Sleep(h.delay)
+	return b
+}
+
+func TestSendSyncWaitsForASlowPeer(t *testing.T) {
+	h := &slowSyncHandler{fakeHandler: &fakeHandler{}, delay: 1500 * time.Millisecond}
+	mgr := NewManager("desk-1", "Mac", "desktop", h)
+	mgr.SetAuth(func() (string, string) { return "desk-1", "secret-token" })
+	if err := mgr.Start(context.Background()); err != nil {
+		t.Fatalf("Start: %v", err)
+	}
+	defer mgr.Stop()
+
+	peer := Peer{ID: "desk-1", Name: "Mac", Host: "127.0.0.1", Port: mgr.Port(), LastSeen: time.Now()}
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+
+	if _, err := mgr.SendSync(ctx, peer, SyncBundle{}); err != nil {
+		t.Fatalf("a peer that takes 1.5s to answer must still be waited for: %v", err)
+	}
+}
