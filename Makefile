@@ -43,6 +43,7 @@ resources/$(PLATFORM)/bin/ffmpeg:
 
 mac-build: resources/$(PLATFORM)/bin/ffmpeg
 	go tool mygo build -o $(DIST) -platform darwin/$(ARCH) -skip-dmg $(if $(SIGN_IDENTITY),-sign "$(SIGN_IDENTITY)")
+	@touch $(DIST)/.metadata_never_index # keep Spotlight and Launchpad from listing this copy beside /Applications
 
 mac-install: mac-build
 	@test -d "$(BUILT)" || { echo "make: $(BUILT) was not built" >&2; exit 1; }
